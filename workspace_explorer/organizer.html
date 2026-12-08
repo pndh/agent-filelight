@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workspace Organizer</title>
+<style>
+:root {
+  color-scheme: dark;
+  --panel: var(--card, #181e28);
+  --line: var(--border, #303b4b);
+  --text: var(--foreground, #ebedf2);
+  --muted: var(--muted-foreground, #afbac9);
+  --mint: #98e6c5;
+  --amber: #f2cc90;
+  --mono: ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+body:has(main.standalone) { background: #10151c; }
+main { max-width: 1120px; margin: auto; }
+main.standalone { padding: 24px clamp(16px, 4vw, 48px); }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(32px, 6vw, 52px); letter-spacing: -.045em; overflow-wrap: anywhere; }
+h2 { font-size: 21px; }
+h3 { font-size: 15px; }
+header { margin-bottom: 22px; }
+header p, .muted { color: var(--muted); }
+button, input, a.open {
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font: inherit;
+}
+button { cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible, #detail:focus {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+.toolbar, nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.toolbar { justify-content: space-between; margin-bottom: 22px; align-items: center; }
+.toolbar input { width: min(100%, 230px); }
+nav button[aria-pressed=true] { color: #10251f; background: var(--mint); border-color: var(--mint); }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.workspace { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+.pane { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
+.section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.total { color: var(--muted); font-variant-numeric: tabular-nums; }
+.file-list { margin: 10px 0 0; padding: 0; list-style: none; }
+#items { max-height: 590px; overflow: auto; }
+.file-list li { border-top: 1px solid var(--line); }
+.file-list button { display: block; width: 100%; background: none; border: 0; text-align: left; padding: 9px 6px; }
+.file-list button:hover, .file-list button[aria-pressed=true] { background: #243243; }
+.name, .path, .reason { display: block; overflow-wrap: anywhere; }
+.name { font-weight: 650; }
+.path { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.reason { color: var(--mint); font-size: 13px; margin-top: 3px; }
+.review .reason { color: var(--amber); }
+.section-link { color: var(--mint); margin-top: 10px; }
+#detail { overflow-wrap: anywhere; }
+#detail a.open { display: inline-block; margin-top: 12px; text-decoration: none; }
+#detail h3 { margin-top: 18px; }
+#detail ul { margin: 6px 0 0; padding-left: 17px; }
+#detail li+li { margin-top: 6px; }
+#detail li span { color: var(--muted); display: block; font: 12px/1.5 var(--mono); }
+#more, .empty { margin-top: 8px; }
+details { margin-top: 18px; color: var(--muted); }
+details p { margin-top: .28em; }
+summary { cursor: pointer; }
+[hidden] { display: none !important; }
+.map-layout { grid-template-columns: minmax(0, 1.85fr) minmax(240px, 1fr); }
+.map-tools, .map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.map-tools select { font: inherit; }
+.map-tools button:disabled { cursor: default; opacity: .55; }
+.map-legend button { font-size: 13px; }
+.map-legend button[aria-pressed=true] { border-color: var(--mint); }
+.swatch { display: inline-block; width: .67em; height: .67em; margin-right: .45em; border-radius: 50%; }
+#map-chart svg { display: block; width: 100%; max-width: 550px; height: auto; margin: 8px auto 0; }
+#map-chart path { cursor: pointer; stroke: var(--panel); stroke-width: .7; }
+#map-chart path:hover, #map-chart path:focus-visible, #map-chart path.chosen { stroke: white; stroke-width: 2; outline: 0; }
+#map-chart text { pointer-events: none; fill: var(--text); font: 13px system-ui, sans-serif; }
+#map-chart .sector-label { fill: #fff; font-size: 12px; paint-order: stroke; stroke: #10151c; stroke-width: 3px; }
+#map-chart .map-total { font-size: 24px; font-weight: 650; }
+#map-side ul { max-height: 256px; overflow: auto; }
+#map-detail { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; overflow-wrap: anywhere; }
+#map-detail a { display: inline-block; margin: 8px 0; text-decoration: none; }
+#map-detail h3 { margin-top: 8px; }
+#map-readout { min-height: 38px; overflow-wrap: anywhere; }
+@media(max-width:740px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  #items { max-height: 310px; }
+}
+@media(min-width:668px) and (max-width:740px) {
+  .map-layout { grid-template-columns: minmax(0, 1.8fr) minmax(180px, 1fr); }
+}
+</style>
+</head>
+<body>
+<main class="standalone">
+<header><p>Workspace Organizer</p><h1 id="project"></h1><p id="summary"></p></header>
+<div class="toolbar">
+  <nav id="views" aria-label="Organizer views"></nav>
+  <input type="search" id="search" aria-label="Search workspace files" placeholder="Search files or evidence">
+</div>
+<section id="map" class="grid map-layout" aria-label="Radial workspace map">
+  <section class="pane">
+    <h2>Directory map</h2>
+    <p class="muted">Rings follow folder depth. Click a folder to zoom in or a file to inspect it.</p>
+    <div class="map-tools">
+      <button id="map-up" type="button">Up</button>
+      <label>Slice width <select id="map-weight"><option value="count">File count</option><option value="bytes">Bytes</option></select></label>
+    </div>
+    <div id="map-legend" class="map-legend" aria-label="Show categories"></div>
+    <div id="map-chart"></div>
+    <p id="map-readout" class="muted"></p>
+  </section>
+  <section class="pane" id="map-side" aria-label="Folder contents">
+    <h2 id="map-folder"></h2>
+    <p id="map-path" class="path"></p>
+    <ul id="map-children" class="file-list"></ul>
+    <section id="map-detail" tabindex="-1" aria-label="Selected file" hidden></section>
+  </section>
+</section>
+<section id="overview" class="grid" aria-label="Workspace overview" hidden></section>
+<div id="workspace" class="grid workspace" hidden>
+  <section class="pane">
+    <h2 id="view-title"></h2>
+    <p id="view-description" class="muted"></p>
+    <ul id="items" class="file-list"></ul>
+    <button id="more" type="button" hidden>Show more</button>
+  </section>
+  <section class="pane" id="detail" tabindex="-1" aria-label="File details" aria-live="polite"></section>
+</div>
+<details><summary>Scan coverage</summary><div id="coverage"></div></details>
+</main>
+<script id="organizer-data" type="application/json"><!-- ORGANIZER_DATA --></script>
+<script><!-- D3_BUNDLE --></script>
+<script>
+'use strict';
+
+const byId = id => document.getElementById(id);
+const data = JSON.parse(byId('organizer-data').textContent);
+const search = byId('search');
+const selectedFolderReason = 'Included from an explicitly selected artifact folder';
+const views = [
+  {label: 'Map'},
+  {label: 'Overview'},
+  {
+    label: 'Markdown', title: 'Project documents',
+    description: 'Markdown notes, instructions, and writeups.',
+    filter: item => item.type === 'Markdown',
+    empty: 'No project documents found.',
+  },
+  {
+    label: 'Agent files', title: 'Agent files outside the repo',
+    description: 'Files in selected Claude, Codex, or T3 Code artifact folders.',
+    filter: item => item.location === 'Outside repo',
+    empty: 'No files found in selected agent folders outside this repo.',
+  },
+  {
+    label: 'Outside Git', title: 'Untracked and ignored files',
+    description: 'Files inside the repo that Git does not track.',
+    filter: item => item.location === 'Untracked' || item.location === 'Git-ignored',
+  },
+  {
+    label: 'Review', title: 'Files to review',
+    description: 'Byte-identical copies and aged files with no references found in the scan.',
+    filter: item => item.review.length > 0,
+    empty: 'No files met the review criteria.',
+    className: 'review',
+  },
+  {
+    label: 'Broken links', title: 'Broken links',
+    description: 'File paths mentioned in documents that the scan could not find.',
+    filter: item => item.type === 'Missing',
+    empty: 'No broken links found.',
+  },
+  {
+    label: 'Inventory', title: 'File inventory',
+    description: 'All files and missing references included in this scan.',
+    filter: () => true,
+  },
+];
+const inventory = views.length - 1;
+const previewSize = 3;
+const count = n => new Intl.NumberFormat().format(n);
+let active = 0;
+let selected = null;
+let limit = 60;
+
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+function supportingEvidence(item) {
+  return item.evidence.find(fact => fact.reason !== selectedFolderReason);
+}
+
+function describe(item) {
+  if (item.review.length) return item.review[0];
+  const evidence = supportingEvidence(item);
+  if (evidence?.source === 'Markdown') {
+    const action = item.type === 'Missing' ? 'Missing reference in' : 'Referenced in';
+    return `${action} ${evidence.locator}`;
+  }
+  if (evidence) return `${evidence.source} · ${evidence.reason}`;
+  if (item.agent) return `${item.agent} · Selected artifact folder`;
+  return item.location;
+}
+
+function entries(view) {
+  return data.rows.filter(view.filter).sort((left, right) => {
+    const evidenceRank = Number(Boolean(supportingEvidence(right))) - Number(Boolean(supportingEvidence(left)));
+    if (view.label === 'Agent files') return evidenceRank || left.age - right.age;
+    if (view.label === 'Markdown') return Number(right.name.toLowerCase() === 'readme.md') -
+      Number(left.name.toLowerCase() === 'readme.md') || evidenceRank || Number(left.location === 'Outside repo') -
+      Number(right.location === 'Outside repo');
+    if (view.label === 'Review') return Number(right.review[0].startsWith('Byte-identical')) -
+      Number(left.review[0].startsWith('Byte-identical'));
+    return 0;
+  });
+}
+
+const date = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeStyle: 'short'});
+byId('project').textContent = data.project;
+byId('summary').textContent = `${count(data.rows.length)} entries scanned · ${date.format(new Date(data.scannedAt))}`;
+const coverage = byId('coverage');
+for (const [agent, total] of Object.entries(data.history)) {
+  const sessions = data.historyEnabled ? `${count(total)} matched histories` : 'History disabled';
+  coverage.append(node('p', `${agent} · ${sessions} · ${count(data.roots[agent] || 0)} selected artifact folders`));
+}
+for (const warning of data.warnings) coverage.append(node('p', warning));
+const scope = data.ignoredUnder.length ? ` Ignored outputs included under ${data.ignoredUnder.join(', ')}.` : '';
+coverage.append(node('p', data.ignoredInventory ? 'Ignored artifact inventory enabled.' :
+  'Linked ignored files and Markdown included.' + scope));
+coverage.append(node('p', `Age threshold ${data.staleDays} days. History matching is workspace-specific.`));
+
+function go(index, item = null) {
+  active = index;
+  selected = item;
+  limit = 60;
+  search.value = '';
+  draw();
+  if (item) byId('detail').focus();
+  else byId('views').querySelector('[aria-pressed=true]').focus();
+}
+
+function fileRow(item, onClick, isSelected) {
+  const row = node('li', '');
+  const button = node('button', '');
+  button.type = 'button';
+  if (isSelected !== undefined) button.setAttribute('aria-pressed', String(isSelected));
+  button.append(node('strong', item.name, 'name'));
+  if (item.path !== item.name) button.append(node('span', item.path, 'path'));
+  button.append(node('span', describe(item), 'reason'));
+  button.onclick = onClick;
+  row.append(button);
+  return row;
+}
+
+function showOverview() {
+  const overview = byId('overview');
+  overview.replaceChildren();
+  for (const [index, view] of views.entries()) {
+    if (!view.empty) continue;
+    const rows = entries(view);
+    const card = node('section', '', `pane ${view.className || ''}`);
+    const heading = node('div', '', 'section-head');
+    heading.append(node('h2', view.title), node('span', count(rows.length), 'total'));
+    card.append(heading, node('p', view.description, 'muted'));
+    if (rows.length) {
+      const list = node('ul', '', 'file-list');
+      for (const item of rows.slice(0, previewSize)) list.append(fileRow(item, () => go(index, item)));
+      card.append(list);
+      if (rows.length > previewSize) {
+        const more = node('button', `View all ${count(rows.length)}`, 'section-link');
+        more.type = 'button';
+        more.onclick = () => go(index);
+        card.append(more);
+      }
+    } else {
+      card.append(node('p', view.empty, 'muted empty'));
+    }
+    overview.append(card);
+  }
+}
+
+function showDetail(item, detail = byId('detail')) {
+  detail.replaceChildren();
+  if (!item) {
+    detail.append(node('h2', 'File details'), node('p', 'No entries match this view.', 'muted'));
+    return;
+  }
+  detail.append(node('h2', item.name), node('p', item.path, 'path'));
+  const modified = item.type === 'Missing' ? '' : ` · Modified ${item.age === 0 ? 'today' : item.age + ' days ago'}`;
+  detail.append(node('p', item.location + modified, 'muted'));
+  if (item.url) {
+    const link = node('a', 'Open local file', 'open');
+    link.href = item.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    detail.append(link);
+  }
+  if (item.review.length) {
+    const list = node('ul', '');
+    for (const flag of item.review) list.append(node('li', flag));
+    detail.append(node('h3', 'Why review this file?'), list);
+  }
+  detail.append(node('h3', 'Evidence'));
+  if (!item.evidence.length) {
+    detail.append(node('p', 'No links found in the scanned sources.', 'muted'));
+    return;
+  }
+  const facts = node('ul', '');
+  for (const fact of item.evidence) {
+    const line = node('li', `${fact.source} · ${fact.reason}`);
+    if (fact.reason !== selectedFolderReason) line.append(node('span', fact.locator));
+    facts.append(line);
+  }
+  detail.append(facts);
+}
+
+<!-- ORGANIZER_MAP -->
+
+function draw() {
+  const query = search.value.trim().toLowerCase();
+  const current = query && active < 2 ? inventory : active;
+  const buttons = byId('views');
+  buttons.replaceChildren();
+  for (const [index, view] of views.entries()) {
+    const button = node('button', view.label);
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(index === current));
+    button.onclick = () => go(index);
+    buttons.append(button);
+  }
+  byId('map').hidden = current !== 0;
+  byId('overview').hidden = current !== 1;
+  byId('workspace').hidden = current < 2;
+  if (current === 0) {
+    drawMap();
+    return;
+  }
+  if (current === 1) {
+    showOverview();
+    return;
+  }
+  const view = views[current];
+  byId('view-title').textContent = view.title;
+  byId('view-description').textContent = view.description;
+  const rows = entries(view).filter(item => !query ||
+    [item.path, item.location, item.agent, ...item.review,
+      ...item.evidence.map(fact => `${fact.source} ${fact.reason} ${fact.locator}`)]
+      .join(' ').toLowerCase().includes(query));
+  if (!rows.includes(selected)) selected = rows[0] || null;
+  const list = byId('items');
+  list.replaceChildren();
+  list.classList.toggle('review', Boolean(view.className));
+  for (const item of rows.slice(0, limit)) {
+    list.append(fileRow(item, event => {
+      selected = item;
+      const previous = list.querySelector('[aria-pressed=true]');
+      if (previous) previous.setAttribute('aria-pressed', 'false');
+      event.currentTarget.setAttribute('aria-pressed', 'true');
+      showDetail(item);
+      if (matchMedia('(max-width:740px)').matches) byId('detail').focus();
+    }, selected === item));
+  }
+  byId('more').hidden = rows.length <= limit;
+  showDetail(selected);
+}
+
+search.addEventListener('input', () => { limit = 60; draw(); });
+byId('more').onclick = () => { limit += 60; draw(); };
+draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.venv/
+organizer.html
+organizer.json
+!workspace_explorer/organizer.html
