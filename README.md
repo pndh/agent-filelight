@@ -34,7 +34,7 @@ You can pass `--agent-root` more than once with labels like `Codex`, `Claude`, o
 ## Features
 
 - Find README files, notes, and agent handoffs.
-- See artifacts saved outside the repo and jump to the files that reference them when available.
+- See artifacts saved outside the repo and find out which files reference them.
 - Spot exact duplicates and older files that have no references in the scan.
 - Find broken links to local files in Markdown.
 
