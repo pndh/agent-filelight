@@ -4,9 +4,9 @@ A local, Filelight-style map for coding-agent workspaces. Scan a Git repo alongs
 
 ## Demo
 
-<video controls width="840" src="https://github.com/pndh/agent-filelight/raw/refs/heads/main/docs/demo.mp4"></video>
+[![32-second demo of the scan command and radial map](docs/demo-preview.gif)](docs/demo.mp4)
 
-[Watch or download the full-resolution MP4](docs/demo.mp4)
+[Watch the full-resolution MP4](docs/demo.mp4) · [Download the MP4](https://github.com/pndh/agent-filelight/raw/refs/heads/main/docs/demo.mp4)
 
 ## Run it
 
